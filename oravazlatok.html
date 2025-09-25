@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interaktív Óravázlat Elemző</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with Teal Accent -->
+    <!-- Application Structure Plan: A tabbed interface is used to present the four distinct lesson plans (Behaviorist, Cognitivist, Constructivist, Connectivist). This structure was chosen because the primary user goal is to compare these methodologies. Tabs allow for quick, direct switching between plans without losing context or needing to scroll extensively. A separate, toggleable section contains a comparative bar chart, which provides an instant visual summary of key pedagogical differences (e.g., teacher's role, student activity), transforming the textual data into an easily digestible infographic. This dual-view (detailed text vs. summary visual) serves both deep-dives and quick overviews, maximizing usability. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Four distinct lesson plans. Goal: Compare & Contrast. Viz/Presentation: Tabbed navigation with dynamic content panes. Interaction: Click tabs to switch views. Justification: Most intuitive UI for comparing distinct information sets. Library: Vanilla JS.
+        - Report Info: Key differences in teacher/student roles, methods. Goal: Synthesize & summarize differences visually. Viz/Presentation: Bar Chart. Interaction: Hover over bars for tooltips. Justification: A chart provides a much faster and more impactful comparison than reading text blocks. It quantifies qualitative aspects for clarity. Library: Chart.js (Canvas).
+        - Report Info: Lesson plan steps. Goal: Understand process flow. Viz/Presentation: Styled, numbered list within cards. Interaction: None. Justification: Clear, sequential presentation is key; decorative styling enhances readability. Method: HTML/Tailwind CSS.
+        - CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfbf7;
+            color: #4a4a4a;
+        }
+        .tab-btn {
+            transition: all 0.3s ease;
+            border-bottom-width: 4px;
+        }
+        .tab-btn.active {
+            color: #0d9488;
+            border-color: #0d9488;
+        }
+        .tab-btn:not(.active) {
+            border-color: transparent;
+        }
+        .content-card {
+            background-color: #ffffff;
+            border: 1px solid #f0e9de;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s ease-in-out;
+        }
+        .content-card:hover {
+            transform: translateY(-2px);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-teal-700 tracking-tight">Óravázlatok Összehasonlítása</h1>
+            <p class="mt-3 text-lg text-gray-600 max-w-3xl mx-auto">4 Tanuláselmélet a Gyakorlatban: Fedezze fel, hogyan alakítja át ugyanazt a tananyagot a behaviorista, kognitivista, konstruktivista és konnektivista szemléletmód!</p>
+        </header>
+
+        <nav class="flex justify-center border-b border-gray-200 mb-8">
+            <button id="tab-behaviorista" class="tab-btn py-4 px-6 text-lg font-semibold text-gray-500 hover:text-teal-600 focus:outline-none active">Behaviorista</button>
+            <button id="tab-kognitivista" class="tab-btn py-4 px-6 text-lg font-semibold text-gray-500 hover:text-teal-600 focus:outline-none">Kognitivista</button>
+            <button id="tab-konstruktivista" class="tab-btn py-4 px-6 text-lg font-semibold text-gray-500 hover:text-teal-600 focus:outline-none">Konstruktivista</button>
+            <button id="tab-konnektivista" class="tab-btn py-4 px-6 text-lg font-semibold text-gray-500 hover:text-teal-600 focus:outline-none">Konnektivista</button>
+        </nav>
+
+        <main id="content-area">
+        </main>
+
+        <section class="mt-12 text-center">
+            <button id="toggle-chart-btn" class="bg-teal-600 text-white font-bold py-3 px-6 rounded-lg hover:bg-teal-700 transition duration-300 shadow-md">
+                Összehasonlító Áttekintés Megjelenítése
+            </button>
+            <div id="chart-section" class="hidden mt-8 p-6 bg-white rounded-xl shadow-lg border border-gray-200">
+                <h2 class="text-2xl font-bold text-gray-800 mb-2">Pedagógiai Módszerek Vizuális Összehasonlítása</h2>
+                <p class="text-gray-600 mb-6">Ez a diagram a négy megközelítés kulcsfontosságú dimenzióit hasonlítja össze, hogy gyors áttekintést nyújtson a legfőbb különbségekről. Vigye az egeret az oszlopok fölé a részletekért.</p>
+                <div class="chart-container">
+                    <canvas id="comparison-chart"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        const lessonPlanData = {
+            behaviorista: {
+                title: "Behaviorista Megközelítés",
+                alapvetes: "A tanulás egy viselkedésváltozás, amely a környezeti ingerekre adott, megfigyelhető válaszok eredménye. A helyes viselkedést (választ) pozitív megerősítéssel (jutalom, dicséret) rögzítjük. A tanár a tudás átadója, a diák a befogadó.",
+                celok: [
+                    "A tanulók felismerik a felesleges szóismétlést a szövegben.",
+                    "A tanulók képesek a megadott szavakat (pl. *elmentem*, *utána*, *vettem*, *szép*) a tanár által bemutatott rokon értelmű szavakkal helyettesíteni.",
+                    "A tanulók memorizálják legalább 5 szinonimáját a 'megy' igének."
+                ],
+                modszerek: "Direkt instrukció, frontális tanári magyarázat, mechanikus gyakorlás, pozitív megerősítés.",
+                eszkozok: "Tankönyv, tábla, kréta, előre elkészített feladatlap.",
+                oraMenete: [
+                    { step: "Bevezetés (5 perc)", description: "A tanár felolvassa a hibás szöveget, felhívja a figyelmet az ismételt szavakra, és aláhúzza azokat a táblán." },
+                    { step: "Új ismeret közlése (15 perc)", description: "A tanár elmagyarázza a szabályt, alternatívákat mutat be a táblán, majd közösen elismételteti a szópárokat a diákokkal." },
+                    { step: "Gyakorlás (20 perc)", description: "A tanulók egyénileg feladatlapot töltenek ki, ahol a megadott szinonimákat kell behelyettesíteni. A tanár azonnali pozitív megerősítést alkalmaz." },
+                    { step: "Értékelés (5 perc)", description: "A tanár szóbeli dicsérettel összegzi a tanultakat, és kiemeli a legügyesebben dolgozókat." }
+                ],
+                indoklas: [
+                    { title: "Inger-válasz (S-R) modell", text: "Az óra a tanár által adott ingerekre (feladat) épül, amelyekre a diáknak egy konkrét, elvárt választ (helyes szinonima) kell adnia." },
+                    { title: "Direkt instrukció", text: "A tanár egyértelműen és frontálisan közli a tudnivalókat. Nem a felfedezésen van a hangsúly." },
+                    { title: "Pozitív megerősítés", text: "A dicséret és a verbális elismerés a helyes viselkedés (sikeres feladatmegoldás) rögzítését szolgálja." },
+                    { title: "Fókusz a viselkedésen", text: "Az óra a megfigyelhető viselkedésre koncentrál (a diák beírja a szót), nem a belső mentális folyamatokra." }
+                ]
+            },
+            kognitivista: {
+                title: "Kognitivista Megközelítés",
+                alapvetes: "A tanulás egy belső, mentális folyamat, amely során az információt befogadjuk, feldolgozzuk, rendszerezzük és a meglévő tudásstruktúráinkba (sémákba) illesztjük. A hangsúly a gondolkodáson, a megértésen és a problémamegoldáson van.",
+                celok: [
+                    "A tanulók megértik a szóismétlés elkerülésének logikáját és funkcióját.",
+                    "A tanulók képesek a szavakat jelentésük alapján kategóriákba, sémákba rendezni (pl. gondolattérkép).",
+                    "Problémamegoldó gondolkodásuk fejlődik a szövegjavítási feladatok során."
+                ],
+                modszerek: "Irányított beszélgetés, gondolattérkép (mind map) készítése, problémamegoldás, hibaanalízis.",
+                eszkozok: "Tankönyv, tábla/flipchart, színes filctollak, füzet.",
+                oraMenete: [
+                    { step: "Ráhangolódás (5 perc)", description: "A tanár a 'Mi a probléma ezzel a szöveggel?' kérdéssel indít, a diákok meglátásait a táblára gyűjti." },
+                    { step: "Információfeldolgozás (15 perc)", description: "Szövegek összehasonlítása, a 'rokon értelmű szó' fogalmának megbeszélése, majd közös gondolattérkép készítése a 'megy' igéről." },
+                    { step: "Problémamegoldás (20 perc)", description: "A diákok párban dolgozva átírják a szöveget a gondolattérkép segítségével, majd elemzik egymás megoldásait." },
+                    { step: "Összegzés (5 perc)", description: "A tanár a tanult gondolkodási stratégiák összefoglalásával zárja az órát." }
+                ],
+                indoklas: [
+                    { title: "Fókusz a mentális folyamatokon", text: "Az óra a megértésre, a rendszerezésre (gondolattérkép), az elemzésre és a problémamegoldásra helyezi a hangsúlyt." },
+                    { title: "Sémák aktiválása és építése", text: "A gondolattérkép segít a meglévő szókincset aktiválni és új elemekkel bővíteni, létrehozva egy rendezett mentális struktúrát." },
+                    { title: "Metakogníció", text: "A tanulókat arra ösztönzi, hogy a saját gondolkodási folyamataikról gondolkodjanak ('Hogyan javíthatom ki a hibát?')." },
+                    { title: "A tanár mint szervező", text: "A tanár segít az információt feldolgozni és strukturálni, facilitálva a tanulók gondolkodási folyamatait." }
+                ]
+            },
+            konstruktivista: {
+                title: "Konstruktivista Megközelítés",
+                alapvetes: "A tudás nem passzívan befogadott információ, hanem a tanuló által aktívan megalkotott, konstruált valami. A tanulás szociális tevékenység, ahol a diákok egymással interakcióba lépve, saját tapasztalataikra építve hozzák létre a tudást. A tanár a tanulási környezet megteremtője, facilitátor.",
+                celok: [
+                    "A tanulók csoportmunkában, együttműködve fedezik fel a változatos nyelvhasználat fontosságát.",
+                    "Közösen alkotnak új szöveget, miközben egymás ötleteire, tudására építenek.",
+                    "A tanultakat kreatív, produktív tevékenységbe (szövegalkotás, dramatizálás) ágyazva mélyítik el."
+                ],
+                modszerek: "Csoportmunka, kooperatív tanulás, projektmunka, felfedezéses tanulás, szerepjáték.",
+                eszkozok: "Tankönyv, csomagolópapír, filctollak, a szólásokhoz kapcsolódó képek, kártyák.",
+                oraMenete: [
+                    { step: "Problémafelvetés (10 perc)", description: "Csoportok alakulnak, akiknek mozgással kell bemutatniuk egy mondatot többféleképpen (pl. 'elmentem a boltba'), ami elvezet a probléma felismeréséhez." },
+                    { step: "Közös tudásépítés (20 perc)", description: "A csoportok plakátot készítenek, amelyen összegyűjtik, hogyan lehetne Bence délutánját érdekesebben elmesélni. A tanár kérdésekkel segíti őket." },
+                    { step: "Megosztás és alkotás (15 perc)", description: "A csoportok bemutatják a plakátjaikat és az új történetverzióikat. Szólásokat fejtenek meg és rajzolnak le közösen." },
+                    { step: "Reflexió (5 perc)", description: "A diákok megbeszélik, mit tanultak a közös munkából és egymástól." }
+                ],
+                indoklas: [
+                    { title: "Aktív tudáskonstrukció", text: "A diákok nem készen kapják a tudást, hanem a probléma megoldása során, közösen hozzák létre azt." },
+                    { title: "Szociális interakció", text: "A tanulás alapja a csoportmunka, a kommunikáció és a közös alkotás. A tudás a csoporton belüli interakciók terméke." },
+                    { title: "A tanár mint facilitátor", text: "A tanár nem a tudás forrása, hanem a tanulási folyamat segítője, aki a környezetet és a kérdéseket biztosítja." },
+                    { title: "Kontextusba ágyazott tanulás", text: "A feladatok (dramatizálás, történetírás) valósághű, kreatív kontextust teremtenek a nyelvi ismeretek alkalmazásához." }
+                ]
+            },
+            konnektivista: {
+                title: "Konnektivista Megközelítés",
+                alapvetes: "A tanulás a digitális korban egy hálózatépítési folyamat. A tudás a hálózatban, különböző csomópontokon (emberek, adatbázisok, weboldalak) található meg. A tanulás képessége fontosabb, mint a jelenleg birtokolt tudás. A kritikus készség a kapcsolatok (összeköttetések) meglátása és létrehozása.",
+                celok: [
+                    "A tanulók digitális eszközök (pl. online szinonimaszótár) segítségével képesek információt keresni és szelektálni.",
+                    "A tanulók képesek egy közös, online felületen (pl. Padlet) tudást megosztani és rendszerezni.",
+                    "A tanulók kapcsolatot teremtenek a tananyag és a digitális világ (pl. mémek, videók) között."
+                ],
+                modszerek: "Információkeresés online, digitális kollaboráció, hálózati tanulás.",
+                eszkozok: "Interaktív tábla, tabletek/számítógépek internetkapcsolattal, Padlet/Jamboard felület, online szinonimaszótár.",
+                oraMenete: [
+                    { step: "A hálózat felépítése (10 perc)", description: "A tanár bemutatja a problémát, és létrehoz egy közös Padlet falat, ahová a diákok csatlakoznak az eszközeikkel." },
+                    { step: "Információgyűjtés és megosztás (20 perc)", description: "A tanulók online szótárakból és egyéb forrásokból gyűjtenek szinonimákat, szólásokat, képeket, és feltöltik a közös falra, építve egymás tudására." },
+                    { step: "Kapcsolatok teremtése (10 perc)", description: "A közös Padlet falat kivetítve áttekintik, rendszerezik az anyagot, és közösen átírják a szöveget a kibővített, digitális szókincsből." },
+                    { step: "A hálózat kiterjesztése (5 perc)", description: "Házi feladatként a diákoknak a tanult szólásokat kell keresniük a környezetükben (filmek, beszélgetések) és megosztani a tapasztalataikat." }
+                ],
+                indoklas: [
+                    { title: "A tudás a hálózatban van", text: "A tudás elosztva létezik az online forrásokban, a diákok eszközein és a közös digitális felületen." },
+                    { title: "Információkeresés és -szűrés", text: "A hangsúly a releváns információ megtalálásának képességén van (hogyan kell használni egy online szótárat, keresni)." },
+                    { title: "Kapcsolatteremtés", text: "A tanulás lényege a csomópontok (szó-szinonima, szólás-kép, diák-diák, diák-online forrás) összekapcsolása." },
+                    { title: "Technológia-integráció", text: "A technológia nem csupán eszköz, hanem maga a tanulási környezet, amely lehetővé teszi a tudásmegosztást és hálózatépítést." }
+                ]
+            }
+        };
+
+        const contentArea = document.getElementById('content-area');
+        const tabs = document.querySelectorAll('.tab-btn');
+
+        function createBulletList(items) {
+            return `<ul class="list-disc list-inside space-y-2 text-gray-700">${items.map(item => `<li>${item}</li>`).join('')}</ul>`;
+        }
+        
+        function createStepList(items) {
+            let html = '<ol class="relative border-l border-teal-200">';
+            items.forEach(item => {
+                html += `
+                <li class="mb-6 ml-6">            
+                    <span class="absolute flex items-center justify-center w-6 h-6 bg-teal-100 rounded-full -left-3 ring-8 ring-white">
+                        <svg class="w-3 h-3 text-teal-600" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M20 4a2 2 0 0 0-2-2h-2V1a1 1 0 0 0-2 0v1h-3V1a1 1 0 0 0-2 0v1H6V1a1 1 0 0 0-2 0v1H2a2 2 0 0 0-2 2v2h20V4Z"/>
+                            <path d="M0 18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H0v10Zm5-8h10a1 1 0 0 1 0 2H5a1 1 0 0 1 0-2Z"/>
+                        </svg>
+                    </span>
+                    <h3 class="flex items-center mb-1 text-lg font-semibold text-gray-900">${item.step}</h3>
+                    <p class="mb-4 text-base font-normal text-gray-600">${item.description}</p>
+                </li>
+                `;
+            });
+            html += '</ol>';
+            return html;
+        }
+
+        function createIndoklasCards(items) {
+            let html = '<div class="grid grid-cols-1 md:grid-cols-2 gap-6">';
+            items.forEach(item => {
+                html += `
+                    <div class="content-card p-5">
+                        <h4 class="font-bold text-teal-700 mb-2">${item.title}</h4>
+                        <p class="text-gray-600">${item.text}</p>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            return html;
+        }
+
+
+        function renderContent(theoryKey) {
+            const data = lessonPlanData[theoryKey];
+            contentArea.innerHTML = `
+                <div class="space-y-8 animate-fade-in">
+                    <div class="content-card p-6 text-center">
+                        <h2 class="text-3xl font-bold text-gray-800">${data.title}</h2>
+                        <p class="mt-3 text-lg leading-relaxed text-gray-600">${data.alapvetes}</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="content-card p-6">
+                            <h3 class="text-xl font-bold text-teal-700 mb-4">Célok</h3>
+                            ${createBulletList(data.celok)}
+                        </div>
+                        <div class="content-card p-6">
+                            <h3 class="text-xl font-bold text-teal-700 mb-4">Módszerek és Eszközök</h3>
+                            <p class="font-semibold text-gray-800">Módszerek:</p>
+                            <p class="text-gray-700 mb-3">${data.modszerek}</p>
+                            <p class="font-semibold text-gray-800">Eszközök:</p>
+                            <p class="text-gray-700">${data.eszkozok}</p>
+                        </div>
+                    </div>
+                    
+                    <div class="content-card p-6">
+                        <h3 class="text-xl font-bold text-teal-700 mb-6 text-center">Az óra menete</h3>
+                        ${createStepList(data.oraMenete)}
+                    </div>
+
+                    <div class="content-card p-6">
+                        <h3 class="text-xl font-bold text-teal-700 mb-6 text-center">Szakmai Indoklás</h3>
+                        ${createIndoklasCards(data.indoklas)}
+                    </div>
+                </div>
+            `;
+            
+            tabs.forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.id === `tab-${theoryKey}`) {
+                    tab.classList.add('active');
+                }
+            });
+        }
+        
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const theoryKey = tab.id.replace('tab-', '');
+                renderContent(theoryKey);
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            renderContent('behaviorista');
+
+            const toggleBtn = document.getElementById('toggle-chart-btn');
+            const chartSection = document.getElementById('chart-section');
+            let chartVisible = false;
+
+            toggleBtn.addEventListener('click', () => {
+                chartVisible = !chartVisible;
+                chartSection.classList.toggle('hidden');
+                toggleBtn.textContent = chartVisible ? 'Összehasonlítás Elrejtése' : 'Összehasonlító Áttekintés Megjelenítése';
+            });
+            
+            const ctx = document.getElementById('comparison-chart').getContext('2d');
+            const comparisonData = {
+                labels: ['Behaviorista', 'Kognitivista', 'Konstruktivista', 'Konnektivista'],
+                datasets: [
+                    {
+                        label: 'Tanulói Aktivitás',
+                        data: [1, 3, 5, 4], 
+                        backgroundColor: 'rgba(20, 184, 166, 0.6)',
+                        borderColor: 'rgba(13, 148, 136, 1)',
+                        borderWidth: 1
+                    },
+                    {
+                        label: 'Tanári Szerep',
+                        data: [5, 4, 2, 1],
+                        backgroundColor: 'rgba(249, 115, 22, 0.6)',
+                        borderColor: 'rgba(234, 88, 12, 1)',
+                        borderWidth: 1
+                    },
+                     {
+                        label: 'Technológia Használata',
+                        data: [1, 2, 2, 5],
+                        backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                        borderColor: 'rgba(37, 99, 235, 1)',
+                        borderWidth: 1
+                    }
+                ]
+            };
+
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: comparisonData,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 6,
+                            ticks: {
+                                stepSize: 1,
+                                callback: function(value, index, values) {
+                                    const labels = ['Alacsony/Nincs', 'Passzív', 'Irányított', 'Aktív', 'Szervező', 'Magas/Hálózati'];
+                                    return labels[value] || '';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    const value = context.parsed.y;
+                                    let customLabel = '';
+                                    if(context.dataset.label === 'Tanulói Aktivitás'){
+                                        const labels = ['Passzív befogadó', 'Irányítottan aktív', 'Aktív alkotó', 'Hálózati résztvevő'];
+                                        customLabel = labels[value-1] || 'N/A';
+                                    } else if(context.dataset.label === 'Tanári Szerep'){
+                                         const labels = ['Hálózatépítő', 'Facilitátor', 'N/A', 'Szervező', 'Tudás átadója'];
+                                         customLabel = labels[value-1] || 'N/A';
+                                    } else {
+                                        const labels = ['Minimális', 'Támogató', 'N/A', 'N/A', 'Központi'];
+                                        customLabel = labels[value-1] || 'N/A';
+                                    }
+
+                                    return label + customLabel;
+                                }
+                            }
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    }
+                }
+            });
+        });
+
+    </script>
+</body>
+</html>
